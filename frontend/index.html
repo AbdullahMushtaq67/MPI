@@ -646,7 +646,11 @@ async function analyzeText() {
   const counts = Object.create(null);
   for (const w of tokens) counts[w] = (counts[w] || 0) + 1;
   const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const unique = Object.keys(counts).length;
+  await line(term, `<span class="c-master">[LOCAL] Tokenized ${tokens.length.toLocaleString()} words, ${unique.toLocaleString()} unique.</span>`);
+  await line(term, `<span class="c-stat">[LOCAL] Analysis complete — results below ↓</span>`);
   renderCustomResults(tokens.length, counts, entries.slice(0, 12));
+  document.getElementById('res').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function renderCustomResults(totalWords, counts, topEntries) {
