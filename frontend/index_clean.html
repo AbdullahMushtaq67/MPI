@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MPI MapReduce</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Montserrat:wght@400;500;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #05030f;
+    --bg2:      rgba(16, 12, 36, .74);
+    --bg3:      rgba(26, 18, 54, .72);
+    --border:   rgba(255,255,255,.10);
+    --border2:  rgba(255,255,255,.16);
+    --text:     #f5efff;
+    --muted:    #c2b5df;
+    --accent:   #ff7ac8;
+    --accent2:  #8c7bff;
+    --accent3:  #40e0d0;
+    --green:    #7cf2b1;
+    --amber:    #ffd07a;
+    --red:      #ff8686;
+    --mono:     'Space Mono', monospace;
+    --sans:     'DM Sans', sans-serif;
+    --script:   'Dancing Script', cursive;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background:
+      radial-gradient(circle at 15% 12%, rgba(255,122,200,.24), transparent 0 22%),
+      radial-gradient(circle at 85% 10%, rgba(140,123,255,.22), transparent 0 24%),
+      radial-gradient(circle at 70% 82%, rgba(64,224,208,.16), transparent 0 22%),
+      linear-gradient(135deg, #05030f 0%, #0a0a1d 45%, #14102a 100%);
+    color: var(--text);
+    font-family: var(--sans);
+    font-weight: 300;
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* grid bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(255,122,200,.18), transparent 0 20%),
+      radial-gradient(circle at 80% 24%, rgba(140,123,255,.16), transparent 0 22%),
+      radial-gradient(circle at 72% 76%, rgba(64,224,208,.12), transparent 0 20%);
+    opacity: 1;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* ── header ── */
+  header {
+    padding: 60px 0 28px;
+    margin-bottom: 34px;
+    animation: fadeDown .6s ease both;
+  }
+  .header-top { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; text-align: center; }
+  h1 {
+    font-family: var(--script);
+    font-size: clamp(3rem, 8vw, 5.5rem);
+    font-weight: 700;
+    line-height: .95;
+    letter-spacing: .02em;
+    color: transparent;
+    background: linear-gradient(90deg, #fff1ff 0%, #ff8ad0 28%, #8c7bff 62%, #5df1df 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    text-shadow: 0 10px 40px rgba(0,0,0,.22);
+  }
+  h1 span { color: inherit; }
+  .meta, .eyebrow, .status-pill { display: none; }
+
+  /* ── tabs ── */
+  .tabs { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 32px; }
+  .tab {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+    padding: 11px 18px; cursor: pointer; color: var(--text);
+    border: 1px solid var(--border2); border-radius: 999px;
+    background: linear-gradient(135deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+    box-shadow: 0 12px 30px rgba(0,0,0,.18);
+    transition: transform .2s, border-color .2s, background .2s, color .2s;
+  }
+  .tab:hover { color: #0e0c0c; transform: translateY(-1px); border-color: rgba(255,255,255,.28); }
+  .tab.active { color: #050505; border-color: transparent; background: linear-gradient(90deg, rgba(255,122,200,.9), rgba(140,123,255,.92), rgba(64,224,208,.88)); }
+  .panel { display: none; animation: fadeUp .35s ease both; }
+  .panel.active { display: block; }
+
+  /* ── cards ── */
+  .card {
+    background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.04)); border: 1px solid rgba(255,255,255,.10);
+    border-radius: 20px; padding: 20px 22px; box-shadow: 0 16px 40px rgba(0,0,0,.18); backdrop-filter: blur(18px);
+  }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .stat-card { background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.05)); border: 1px solid rgba(255,255,255,.10); border-radius: 18px; padding: 16px 18px; }
+  .stat-val { font-family: var(--mono); font-size: 26px; font-weight: 700; color: #e8f0f5; }
+  .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: .08em; }
+
+  /* ── terminal ── */
+  .terminal { background: linear-gradient(180deg, rgba(10,8,25,.88), rgba(10,8,25,.64)); border: 1px solid rgba(255,255,255,.10); border-radius: 18px; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.18); backdrop-filter: blur(18px); }
+  .term-bar { background: linear-gradient(90deg, rgba(255,122,200,.12), rgba(140,123,255,.12), rgba(64,224,208,.10)); padding: 10px 16px; display: flex; align-items: center; gap: 7px; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .term-title { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-left: 6px; }
+  .term-body { padding: 16px 18px; font-family: var(--mono); font-size: 12px; line-height: 1.9; min-height: 90px; max-height: 340px; overflow-y: auto; }
+  .term-body::-webkit-scrollbar { width: 4px; }
+  .term-body::-webkit-scrollbar-track { background: transparent; }
+  .term-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  .c-prompt { color: var(--accent); }
+  .c-cmd    { color: #e8f0f5; }
+  .c-master { color: #4a9ebb; }
+  .c-worker { color: #7a9e6b; }
+  .c-stat   { color: #c49a4a; }
+  .c-dim    { color: var(--muted); }
+  .c-err    { color: var(--red); }
+
+  /* ── controls ── */
+  .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin-bottom: 20px; }
+  .ctrl-group { display: flex; flex-direction: column; gap: 6px; }
+  .ctrl-label { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+  select, input[type=range] {
+    background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.06)); border: 1px solid var(--border2); border-radius: 12px;
+    color: var(--text); font-family: var(--mono); font-size: 12px;
+    padding: 7px 10px; outline: none; cursor: pointer;
+    transition: border-color .2s;
+  }
+  select:hover, select:focus { border-color: var(--accent2); }
+  select option {
+    background: #120f25;
+    color: #6533b6;
+  }
+  input[type=range] {
+    -webkit-appearance: none; -moz-appearance: none; appearance: none; height: 36px; padding: 0; background: transparent;
+    border: none; width: 130px;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3)); border-radius: 2px;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+    background: #fff; margin-top: -5.5px; cursor: pointer;
+    transition: transform .15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+
+  .run-btn {
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3)); color: #fff; border: 0;
+    border-radius: 999px; padding: 10px 24px;
+    font-family: var(--mono); font-size: 12px; cursor: pointer; letter-spacing: .06em;
+    transition: transform .1s, filter .2s;
+  }
+  .run-btn:hover { filter: brightness(1.08); }
+  .run-btn:active { transform: scale(.97); }
+  .run-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* ── results table ── */
+  .rtable { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; margin-top: 20px; }
+  .rtable th { color: var(--muted); font-weight: 400; text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; }
+  .rtable td { padding: 8px 10px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
+  .rtable tr:last-child td { border-bottom: none; }
+  .rtable tr:hover td { background: rgba(255,255,255,.03); }
+  .bar-track { height: 4px; background: rgba(255,255,255,.12); border-radius: 2px; min-width: 80px; }
+  .bar-fill  { height: 4px; background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3)); border-radius: 2px; transition: width 1s cubic-bezier(.4,0,.2,1); }
+
+  /* ── arch diagram ── */
+  .arch-grid { display: grid; grid-template-columns: 1fr 32px 1fr 32px 1fr; align-items: center; gap: 0; margin: 20px 0; }
+  .arch-node { border: 1px solid rgba(255,255,255,.10); border-radius: 18px; padding: 16px 12px; text-align: center; background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.04)); }
+  .arch-node-title { font-family: 'Montserrat', sans-serif; font-size: 14px; color: #ffffff; font-weight: 700; margin-bottom: 7px; letter-spacing: .01em; }
+  .arch-node-sub   { font-family: 'Montserrat', sans-serif; font-size: 12px; color: rgba(245,239,255,.92); line-height: 1.7; font-weight: 500; }
+  .arch-arrow { text-align: center; color: var(--border2); font-size: 20px; font-family: 'Montserrat', sans-serif; font-weight: 600; }
+  .arch-node.blue  { border-color: var(--accent2); }
+  .arch-node.green { border-color: #2d6b50; }
+  .arch-node.purp  { border-color: #4a4a8a; }
+
+  #tab-arch .slabel,
+  #tab-arch .rtable,
+  #tab-arch .ftree,
+  #tab-arch .rtable th,
+  #tab-arch .rtable td,
+  #tab-arch .ftree .dir,
+  #tab-arch .ftree .file,
+  #tab-arch .ftree .dim {
+    font-family: 'Montserrat', sans-serif;
+  }
+
+  #tab-arch .slabel {
+    font-size: 11px;
+    letter-spacing: .14em;
+    font-weight: 600;
+    color: rgba(245,239,255,.72);
+  }
+
+  #tab-arch .rtable th {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .08em;
+  }
+
+  #tab-arch .rtable td,
+  #tab-arch .ftree {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.75;
+  }
+
+  #tab-arch .ftree .dim {
+    color: rgba(245,239,255,.70);
+  }
+
+  /* ── perf bars ── */
+  .perf-row { display: grid; grid-template-columns: 110px 1fr 60px; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .perf-label { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .perf-track { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .perf-fill  { height: 6px; border-radius: 3px; transition: width 1.2s cubic-bezier(.4,0,.2,1); }
+  .perf-time  { font-family: var(--mono); font-size: 11px; color: var(--text); text-align: right; }
+
+  /* ── tags ── */
+  .tag { display: inline-block; font-family: var(--mono); font-size: 10px; padding: 2px 8px; border-radius: 3px; border: 1px solid; letter-spacing: .05em; }
+  .tag-blue   { color: #fff; border-color: transparent; background: linear-gradient(90deg, rgba(255,122,200,.85), rgba(140,123,255,.85)); }
+  .tag-green  { color: #fff;  border-color: transparent; background: linear-gradient(90deg, rgba(64,224,208,.8), rgba(124,242,177,.8)); }
+  .tag-amber  { color: #fff;  border-color: transparent; background: linear-gradient(90deg, rgba(255,208,122,.82), rgba(255,134,134,.82)); }
+
+  /* ── section label ── */
+  .slabel { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; margin: 28px 0 12px; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+
+  /* ── code block ── */
+  .codeblock { background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); border-radius: 16px; padding: 14px 16px; font-family: var(--mono); font-size: 12px; color: var(--text); overflow-x: auto; line-height: 1.8; box-shadow: 0 12px 30px rgba(0,0,0,.14); }
+  .codeblock .kw  { color: var(--accent); }
+  .codeblock .str { color: var(--green); }
+  .codeblock .cmt { color: var(--muted); font-style: italic; }
+
+  /* ── file tree ── */
+  .ftree { font-family: var(--mono); font-size: 12px; line-height: 2; }
+  .ftree .dir  { color: var(--accent); }
+  .ftree .file { color: var(--text); }
+  .ftree .dim  { color: var(--muted); }
+
+  /* ── anims ── */
+  @keyframes fadeDown { from { opacity:0; transform:translateY(-12px) } to { opacity:1; transform:none } }
+  @keyframes fadeUp   { from { opacity:0; transform:translateY(8px)  } to { opacity:1; transform:none } }
+  @keyframes spin     { to   { transform: rotate(360deg) } }
+  .spin { display:inline-block; animation: spin .8s linear infinite; }
+
+  /* ── scrollbar global ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: rgba(255,255,255,.04); }
+  ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, var(--accent), var(--accent2)); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-top">
+      <h1>MPI <span>MapReduce</span><br>Framework</h1>
+    </div>
+  </header>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('demo',this)">Demo</button>
+    <button class="tab" onclick="switchTab('arch',this)">Architecture</button>
+    <button class="tab" onclick="switchTab('perf',this)">Performance</button>
+  </div>
+
+  <!-- ══ DEMO ══ -->
+  <div id="tab-demo" class="panel active">
+
+    <div class="controls">
+      <div class="ctrl-group">
+        <span class="ctrl-label">Mode</span>
+        <select id="mode" onchange="reset()">
+          <option value="wc">Word Count</option>
+          <option value="log">Log Analysis</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <span class="ctrl-label">Workers &nbsp;<span id="wlbl" style="color:var(--accent)">3</span></span>
+        <input type="range" id="wrange" min="1" max="7" value="3" step="1"
+               oninput="document.getElementById('wlbl').textContent=this.value;reset()">
+      </div>
+      <div class="ctrl-group">
+        <span class="ctrl-label">Dataset</span>
+        <select id="ds" onchange="reset()">
+          <option value="sm">input.txt — 50k words</option>
+          <option value="lg" selected>input_large.txt — 500k words</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Custom input: paste text and analyze -->
+    <div style="margin:18px 0">
+      <div class="card">
+        <div style="display:flex;gap:12px;align-items:flex-start;flex-direction:column">
+          <div style="width:100%">
+            <div style="font-family:var(--mono);font-size:11px;color:var(--accent);margin-bottom:8px">Custom Input</div>
+            <textarea id="customText" placeholder="Paste any paragraph or text here to run Word Count..." style="width:100%;min-height:120px;border-radius:12px;padding:12px;border:1px solid var(--border2);background:transparent;color:var(--text);font-family:var(--mono);font-size:13px;resize:vertical"></textarea>
+          </div>
+          <div style="width:100%;display:flex;gap:12px;justify-content:space-between;align-items:center">
+            <div style="display:flex;gap:8px;align-items:center">
+              <label style="font-family:var(--mono);font-size:11px;color:var(--muted)">Analysis Mode</label>
+              <select id="analysisMode" style="padding:6px 8px;border-radius:8px;background:transparent;border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:12px">
+                <option value="local" selected>Local only</option>
+                <option value="server">Server (http://HOST:5000)</option>
+              </select>
+            </div>
+            <div style="display:flex">
+              <button class="run-btn" onclick="analyzeText()">Analyze Text</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="terminal">
+      <div class="term-bar">
+        <div class="dot" style="background:#ff5f57"></div>
+        <div class="dot" style="background:#febc2e"></div>
+        <div class="dot" style="background:#28c840"></div>
+        <span class="term-title">ubuntu@cluster:~/pdc_assignment$</span>
+        <div style="margin-left:auto">
+          <button class="run-btn" id="runbtn" onclick="runSim()">RUN ›</button>
+        </div>
+      </div>
+      <div class="term-body" id="term"><span class="c-dim">// ready — press RUN to execute simulation</span></div>
+    </div>
+
+    <div id="res" style="display:none">
+      <div class="slabel">Output summary</div>
+      <div class="card-grid" id="statcards"></div>
+      <div class="slabel">Top results</div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <table class="rtable">
+          <thead><tr><th>#</th><th>Key</th><th>Count</th><th>Frequency</th></tr></thead>
+          <tbody id="rtbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ ARCH ══ -->
+  <div id="tab-arch" class="panel">
+    <div class="slabel">Pipeline</div>
+    <div class="arch-grid">
+      <div class="arch-node blue">
+        <div class="arch-node-title">Master</div>
+        <div class="arch-node-sub">Reads file<br>Partitions chunks<br>Runs Reduce</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node green">
+        <div class="arch-node-title">Workers ×N</div>
+        <div class="arch-node-sub">Map function<br>Local combine<br>Send pairs back</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node purp">
+        <div class="arch-node-title">Output</div>
+        <div class="arch-node-sub">Aggregated counts<br>Sorted by freq<br>output.txt</div>
+      </div>
+    </div>
+
+    <div class="slabel">MPI Tags</div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <table class="rtable">
+        <thead><tr><th>Tag</th><th>Value</th><th>Direction</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag tag-blue">TAG_WORK</span></td><td>1</td><td>Master → Worker</td><td>Send data chunk</td></tr>
+          <tr><td><span class="tag tag-green">TAG_RESULT</span></td><td>2</td><td>Worker → Master</td><td>Return mapped pairs</td></tr>
+          <tr><td><span class="tag tag-amber">TAG_DONE</span></td><td>3</td><td>Master → Worker</td><td>Shutdown signal</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="slabel">File structure</div>
+    <div class="card">
+      <div class="ftree">
+        <div><span class="dir">pdc_assignment/</span></div>
+        <div>&nbsp;&nbsp;<span class="dir">src/</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">main.cpp</span> &nbsp;<span class="dim">← MPI init · master · worker loop</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">mapper.cpp / mapper.h</span> &nbsp;<span class="dim">← Map functions</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">reducer.cpp / reducer.h</span> &nbsp;<span class="dim">← Combine · Reduce · serialize</span></div>
+        <div>&nbsp;&nbsp;<span class="file">index.html</span> &nbsp;<span class="dim">← this file</span></div>
+        <div>&nbsp;&nbsp;<span class="file">generate_dataset.py</span> &nbsp;<span class="dim">← dataset + benchmark helper</span></div>
+        <div>&nbsp;&nbsp;<span class="dir">docs/</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">design_document.docx</span></div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">report.docx</span></div>
+        <div>&nbsp;&nbsp;<span class="file">README.md</span></div>
+      </div>
+    </div>
+
+    <div class="slabel">Conflicting requirements</div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <table class="rtable">
+        <thead><tr><th>Stakeholder</th><th>Requirement</th><th>Conflict</th><th>Resolution</th></tr></thead>
+        <tbody>
+          <tr><td>System Designer</td><td>High throughput</td><td>More workers = more MPI overhead</td><td>Local combiner reduces message volume</td></tr>
+          <tr><td>Developer</td><td>Simple code</td><td>Simplicity limits scalability</td><td>Layered 3-file design</td></tr>
+          <tr><td>User</td><td>Fast results</td><td>Speed needs more resources</td><td>Configurable via <code style="font-family:var(--mono);color:var(--accent)">-np</code></td></tr>
+          <tr><td>Network</td><td>Minimise comms</td><td>Map emits many pairs</td><td>Combiner compresses first</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══ PERFORMANCE ══ -->
+  <div id="tab-perf" class="panel">
+    <div class="slabel">Speedup — 500k word dataset</div>
+    <div class="card" id="perfbars" style="padding: 20px 22px"></div>
+
+    <div class="slabel">Benchmark table</div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <table class="rtable">
+        <thead><tr><th>Processes</th><th>Workers</th><th>Wall time (s)</th><th>Speedup</th><th>Efficiency</th></tr></thead>
+        <tbody id="benchtbody"></tbody>
+      </table>
+    </div>
+
+    <div class="slabel">Notes</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="card">
+        <div style="font-family:var(--mono);font-size:11px;color:var(--accent);margin-bottom:8px">MAP PHASE</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.8">Near-linear speedup. Chunks are independent — no inter-worker communication needed.</div>
+      </div>
+      <div class="card">
+        <div style="font-family:var(--mono);font-size:11px;color:var(--amber);margin-bottom:8px">REDUCE PHASE</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.8">Serial bottleneck on master. Amdahl's Law limits max speedup. Combiner cuts overhead ~82%.</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /wrap -->
+
+<script>
+const WORDS = ["distributed","computing","parallel","cluster","node","master","worker","process","thread","memory","bandwidth","latency","network","socket","message","passing","interface","reduce","mapper","reducer","shuffle","sort","partition","fault","tolerance","scalability","throughput","efficiency","speedup","amdahl","synchronization","barrier","broadcast","scatter","gather","pipeline","task","data","hadoop","spark","framework","performance","metric","algorithm","optimization","load","balance","overhead","cost"];
+const BENCH = [
+  {p:2,w:1,t:4.82,s:1.00,e:100},
+  {p:3,w:2,t:2.61,s:1.85,e:92},
+  {p:4,w:3,t:1.79,s:2.69,e:90},
+  {p:6,w:5,t:1.24,s:3.89,e:78},
+  {p:8,w:7,t:0.97,s:4.97,e:71}
+];
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + id).classList.add('active');
+  if (id === 'perf') renderPerf();
+}
+
+let running = false;
+function reset() {
+  if (running) return;
+  document.getElementById('term').innerHTML = '<span class="c-dim">// config changed — press RUN</span>';
+  document.getElementById('res').style.display = 'none';
+}
+
+async function runSim() {
+  if (running) return;
+  running = true;
+  const btn = document.getElementById('runbtn');
+  btn.disabled = true;
+  btn.textContent = '...';
+
+  const workers = parseInt(document.getElementById('wrange').value);
+  const mode = document.getElementById('mode').value;
+  const ds = document.getElementById('ds').value;
+  const dsName = ds === 'sm' ? 'input.txt' : 'input_large.txt';
+  const totalWords = ds === 'sm' ? 50000 : 500000;
+  const bytes = ds === 'sm' ? 312000 : 3120000;
+  const term = document.getElementById('term');
+  term.innerHTML = '';
+
+  const flag = mode === 'log' ? ' --log' : '';
+  await line(term, `<span class="c-prompt">$</span> <span class="c-cmd">mpirun -np ${workers+1} ./mapreduce ${dsName}${flag}</span>`);
+  await sleep(350);
+  await line(term, `<span class="c-master">[MASTER] === MPI MapReduce Framework ===</span>`);
+  await line(term, `<span class="c-master">[MASTER] Mode      : ${mode === 'log' ? 'Log Analysis' : 'Word Count'}</span>`);
+  await line(term, `<span class="c-master">[MASTER] Processes : ${workers+1} &nbsp;(1 master + ${workers} workers)</span>`);
+  await line(term, `<span class="c-master">[MASTER] Input     : ${dsName}</span>`);
+  await sleep(280);
+  await line(term, `<span class="c-master">[MASTER] File loaded: ${bytes.toLocaleString()} bytes</span>`);
+  await sleep(180);
+
+  const chunk = Math.floor(bytes / workers);
+  for (let i = 1; i <= workers; i++) {
+    await line(term, `<span class="c-master">[MASTER] Sending chunk ${i} (${chunk.toLocaleString()} bytes) → Rank ${i}</span>`);
+    await sleep(100);
+  }
+  await sleep(200);
+
+  const uniqueKeys = mode === 'wc' ? WORDS.length : 3;
+  for (let i = 1; i <= workers; i++) {
+    const raw = Math.floor(totalWords / workers * .15);
+    await line(term, `<span class="c-worker">[WORKER ${i}] ${chunk.toLocaleString()} bytes received. Mapping...</span>`);
+    await sleep(160);
+    await line(term, `<span class="c-worker">[WORKER ${i}] ${raw.toLocaleString()} pairs → ${uniqueKeys} after combine. Sending...</span>`);
+    await sleep(130);
+    await line(term, `<span class="c-master">[MASTER] Received ${uniqueKeys} pairs from Rank ${i}</span>`);
+    await sleep(90);
+  }
+
+  await sleep(220);
+  const wallTime = +(4.82 / (workers * .72 + .28)).toFixed(4);
+  const shuffleT = +(wallTime * .18).toFixed(4);
+  const reduceT  = +(wallTime * .08).toFixed(4);
+  const speedup  = +(4.82 / wallTime).toFixed(2);
+  const eff      = Math.round(speedup / workers * 100);
+
+  await line(term, `<span class="c-stat">[MASTER] ──────── PERFORMANCE SUMMARY ────────</span>`);
+  await line(term, `<span class="c-stat">[MASTER] Unique keys       : ${uniqueKeys}</span>`);
+  await line(term, `<span class="c-stat">[MASTER] Total pairs       : ${uniqueKeys * workers}</span>`);
+  await line(term, `<span class="c-stat">[MASTER] Shuffle time      : ${shuffleT} s</span>`);
+  await line(term, `<span class="c-stat">[MASTER] Reduce time       : ${reduceT} s</span>`);
+  await line(term, `<span class="c-stat">[MASTER] Total wall time   : ${wallTime} s</span>`);
+  await line(term, `<span class="c-stat">[MASTER] Results → output.txt</span>`);
+  for (let i = 1; i <= workers; i++) {
+    await line(term, `<span class="c-worker">[WORKER ${i}] Shutdown. Done.</span>`);
+    await sleep(55);
+  }
+
+  renderResults(mode, workers, wallTime, shuffleT, reduceT, speedup, eff, totalWords);
+  btn.disabled = false;
+  btn.textContent = 'RUN ›';
+  running = false;
+}
+
+function renderResults(mode, workers, wallT, shuffleT, reduceT, speedup, eff, totalWords) {
+  const res = document.getElementById('res');
+  res.style.display = 'block';
+  document.getElementById('statcards').innerHTML = [
+    { v: wallT + 's', l: 'Wall Time' },
+    { v: speedup + '×', l: 'Speedup' },
+    { v: eff + '%', l: 'Efficiency' },
+    { v: workers, l: 'Workers' }
+  ].map(c => `<div class="stat-card"><div class="stat-val">${c.v}</div><div class="stat-lbl">${c.l}</div></div>`).join('');
+
+  let rows;
+  if (mode === 'wc') {
+    const data = WORDS.map(w => ({ k: w, v: Math.floor(totalWords / WORDS.length * (.7 + Math.random() * .6)) }));
+    data.sort((a, b) => b.v - a.v);
+    const max = data[0].v;
+    rows = data.slice(0, 12).map((d, i) => {
+      const pct = Math.round(d.v / max * 100);
+      return `<tr><td class="c-dim">${i+1}</td><td>${d.k}</td><td>${d.v.toLocaleString()}</td>
+        <td><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></td></tr>`;
+    }).join('');
+  } else {
+    const data = [
+      { k: 'INFO',  v: Math.floor(totalWords * .70) },
+      { k: 'WARN',  v: Math.floor(totalWords * .20) },
+      { k: 'ERROR', v: Math.floor(totalWords * .10) }
+    ];
+    const max = data[0].v;
+    const colors = { INFO: 'var(--green)', WARN: 'var(--amber)', ERROR: 'var(--red)' };
+    rows = data.map((d, i) => {
+      const pct = Math.round(d.v / max * 100);
+      return `<tr><td class="c-dim">${i+1}</td><td>${d.k}</td><td>${d.v.toLocaleString()}</td>
+        <td><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${colors[d.k]}"></div></div></td></tr>`;
+    }).join('');
+  }
+  document.getElementById('rtbody').innerHTML = rows;
+}
+
+function renderPerf() {
+  const maxT = BENCH[0].t;
+  document.getElementById('perfbars').innerHTML = BENCH.map(b => {
+    const w = Math.round((maxT - b.t) / maxT * 88 + 10);
+    const col = b.p <= 3 ? 'var(--accent)' : b.p <= 5 ? 'var(--green)' : 'var(--amber)';
+    return `<div class="perf-row">
+      <span class="perf-label">${b.p} procs (${b.w}W)</span>
+      <div class="perf-track"><div class="perf-fill" style="width:${w}%;background:${col}"></div></div>
+      <span class="perf-time">${b.t}s</span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('benchtbody').innerHTML = BENCH.map(b => `
+    <tr>
+      <td>${b.p}</td><td>${b.w}</td>
+      <td class="c-dim">${b.t}</td>
+      <td style="color:var(--green);font-family:var(--mono)">${b.s.toFixed(2)}×</td>
+      <td>${b.e}%</td>
+    </tr>`).join('');
+}
+
+async function line(el, html) {
+  await sleep(40 + Math.random() * 70);
+  const d = document.createElement('div');
+  d.innerHTML = html;
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// Analyze pasted custom text (local-only analysis)
+async function analyzeText() {
+  const txt = document.getElementById('customText').value.trim();
+  if (!txt) {
+    alert('Please paste some text into the input box first.');
+    return;
+  }
+  const term = document.getElementById('term');
+  term.innerHTML = '';
+
+  const mode = document.getElementById('analysisMode') ? document.getElementById('analysisMode').value : 'local';
+  // If server mode selected, try server then fallback to local
+  if (mode === 'server') {
+    const term = document.getElementById('term');
+    term.innerHTML = '';
+    await line(term, `<span class="c-prompt">$</span> <span class="c-cmd">curl -X POST /analyze</span>`);
+    await line(term, `<span class="c-master">[MASTER] Attempting server analysis...</span>`);
+    await sleep(100);
+    try {
+      const controller = new AbortController();
+      const to = setTimeout(() => controller.abort(), 6000);
+      const apiBase = `${location.protocol}//${location.hostname}:5000`;
+      const resp = await fetch(`${apiBase}/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: txt }),
+        signal: controller.signal
+      });
+      clearTimeout(to);
+      if (!resp.ok) throw new Error('server error');
+      const json = await resp.json();
+      const total = json.totalWords || 0;
+      const counts = json.counts || {};
+      const top = (json.top || []).map(t => Array.isArray(t) ? t : [t.k, t.v]);
+      renderCustomResults(total, counts, top);
+      await line(term, `<span class="c-master">[MASTER] Server analysis complete.</span>`);
+      return;
+    } catch (e) {
+      await line(term, `<span class="c-err">[MASTER] Server failed — running local analysis.</span>`);
+      await sleep(80);
+    }
+  }
+
+  // Local tokenization (Unicode-friendly with ASCII fallback)
+  let tokens = [];
+  try { tokens = txt.toLowerCase().match(/\p{L}[\p{L}'-]*/gu) || []; } catch(e) { tokens = txt.toLowerCase().match(/[A-Za-zÀ-ÖØ-öø-ÿ0-9_'’-]+/g) || []; }
+  const counts = Object.create(null);
+  for (const w of tokens) counts[w] = (counts[w] || 0) + 1;
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  renderCustomResults(tokens.length, counts, entries.slice(0, 12));
+}
+
+function renderCustomResults(totalWords, counts, topEntries) {
+  const res = document.getElementById('res');
+  res.style.display = 'block';
+  const unique = Object.keys(counts).length;
+  document.getElementById('statcards').innerHTML = [
+    { v: totalWords.toLocaleString(), l: 'Total Words' },
+    { v: unique.toLocaleString(), l: 'Unique Words' },
+    { v: '—', l: 'Speedup' },
+    { v: 1, l: 'Workers' }
+  ].map(c => `<div class="stat-card"><div class="stat-val">${c.v}</div><div class="stat-lbl">${c.l}</div></div>`).join('');
+
+  const max = topEntries.length ? topEntries[0][1] : 1;
+  const rows = topEntries.map((d, i) => {
+    const k = d[0]; const v = d[1];
+    const pct = Math.round(v / max * 100);
+    return `<tr><td class="c-dim">${i+1}</td><td>${escapeHtml(k)}</td><td>${v.toLocaleString()}</td>
+      <td><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></td></tr>`;
+  }).join('');
+  document.getElementById('rtbody').innerHTML = rows;
+}
+
+function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+</script>
+</body>
+</html>

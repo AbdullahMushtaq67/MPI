@@ -1,0 +1,7 @@
+=== MapReduce Output (Log Analysis) ===
+
+INFO                     13965
+WARN                     4008
+ERROR                    2027
+
+Total unique words: 3
