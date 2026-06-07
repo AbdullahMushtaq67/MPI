@@ -1,14 +1,18 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_from_directory
+from flask_cors import CORS
 from collections import Counter
 import re
+import os
 
 try:
-    # Optional: use regex with Unicode support
     TOKEN_RE = re.compile(r"\p{L}[\p{L}'-]*", re.UNICODE)
 except re.error:
-    TOKEN_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9_'’-]+")
+    TOKEN_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9_''-]+")
 
-app = Flask(__name__)
+FRONTEND_DIR = os.path.join(os.path.dirname(__file__), '..', 'frontend')
+
+app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path='')
+CORS(app)
 
 
 def tokenize(text):
@@ -16,7 +20,12 @@ def tokenize(text):
     try:
         return TOKEN_RE.findall(text)
     except Exception:
-        return re.findall(r"[A-Za-z0-9_'’-]+", text)
+        return re.findall(r"[A-Za-z0-9_''-]+", text)
+
+
+@app.route('/')
+def index():
+    return send_from_directory(FRONTEND_DIR, 'index.html')
 
 
 @app.route('/analyze', methods=['POST'])
@@ -28,7 +37,6 @@ def analyze():
     total = len(tokens)
     unique = len(counts)
     top = counts.most_common(12)
-    # return JSON-friendly structures
     return jsonify({
         'totalWords': total,
         'uniqueWords': unique,
@@ -38,4 +46,4 @@ def analyze():
 
 
 if __name__ == '__main__':
-    app.run(host='localhost', port=8000, debug=False)
+    app.run(host='0.0.0.0', port=5000, debug=False)

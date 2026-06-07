@@ -614,16 +614,12 @@ async function analyzeText() {
   const mode = document.getElementById('analysisMode') ? document.getElementById('analysisMode').value : 'local';
   // If server mode selected, try server then fallback to local
   if (mode === 'server') {
-    const term = document.getElementById('term');
-    term.innerHTML = '';
-    await line(term, `<span class="c-prompt">$</span> <span class="c-cmd">curl -X POST /analyze</span>`);
     await line(term, `<span class="c-master">[MASTER] Attempting server analysis...</span>`);
     await sleep(100);
     try {
       const controller = new AbortController();
-      const to = setTimeout(() => controller.abort(), 6000);
-      const apiBase = `${location.protocol}//${location.hostname}:8000`;
-      const resp = await fetch(`${apiBase}/analyze`, {
+      const to = setTimeout(() => controller.abort(), 7000);
+      const resp = await fetch('/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: txt }),
@@ -636,10 +632,10 @@ async function analyzeText() {
       const counts = json.counts || {};
       const top = (json.top || []).map(t => Array.isArray(t) ? t : [t.k, t.v]);
       renderCustomResults(total, counts, top);
-      await line(term, `<span class="c-master">[MASTER] Server analysis complete.</span>`);
+      await line(term, `<span class="c-master">[MASTER] Server analysis complete. ${total.toLocaleString()} tokens processed.</span>`);
       return;
     } catch (e) {
-      await line(term, `<span class="c-err">[MASTER] Server failed — running local analysis.</span>`);
+      await line(term, `<span class="c-err">[MASTER] Server unreachable — using local analysis.</span>`);
       await sleep(80);
     }
   }
