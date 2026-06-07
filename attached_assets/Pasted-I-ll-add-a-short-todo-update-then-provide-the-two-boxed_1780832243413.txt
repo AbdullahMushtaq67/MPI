@@ -1,0 +1,39 @@
+I'll add a short todo update then provide the two boxed prompts.
+
+Completed: *Wire analyzeText() to toggle and test* (4/6)
+
+**What I want (clear, actionable prompt)**  
+- Purpose: Let a user paste arbitrary text and get an immediate, accurate word-count analysis without breaking the existing MPI MapReduce simulation UI.  
+- Primary user flow: paste text → click Analyze Text → show results in the existing Results panel (Total Words, Unique Words, Top N words with counts and relative bars). Results must be easy to read, copy, and export (copy button optional).  
+- Behavior requirements:
+  - Default mode: local-only analysis (works offline in the browser).  
+  - Optional mode: “Server” mode that POSTs JSON {text: "..."} to /analyze on port 5000; if server selected and unreachable, show a single non-blocking notice and fallback to local analysis (no repeated stack traces or confusing terminal lines).  
+  - Never interfere with the `RUN ›` simulation or its terminal messages; `RUN` must only trigger the MPI simulation flow. The Analyze control must be visually separated from RUN.  
+  - Analysis must be Unicode-friendly (support accented letters) and treat contractions/hyphens sensibly. Tokenization fallback allowed for environments without full Unicode regex.  
+  - UI clarity: minimal terminal log lines for analysis (e.g., “Attempting server analysis…” and a single “Server failed — using local analysis.” if needed). Do not print raw curl commands or noisy debugging text to the terminal by default.  
+  - Performance: instant for small inputs; handle medium paragraphs gracefully. Server requests should use a short timeout (≈5–8s).  
+- Acceptance criteria (how I’ll know it’s done):
+  - Pasting sample paragraph and pressing Analyze shows correct totals and top-10 list in the Results panel.  
+  - Choosing Server mode and running with server up returns identical UI output. With server down, UI falls back and shows one concise message.  
+  - `RUN ›` simulation remains unchanged in function and placement.  
+  - No console/terminal spam from analysis operations.
+
+**What this website is and what working it does (site description & runtime behavior)**  
+- High-level description: An interactive demo of an MPI-style MapReduce pipeline with a faux terminal to illustrate master/worker messaging, plus a small utility to analyze arbitrary text (word count). The demo showcases dataset selection (small/large), configurable worker counts, performance visualizations, and example output tables.  
+- Pages/components and their responsibilities:
+  - Terminal area: simulates the master/worker log flow during `RUN ›`. It prints the master summary, worker mapping/combine messages, and shutdown notices — purely cosmetic simulation (no real MPI runs).  
+  - Controls panel: choose Mode (Word Count / Log Analysis), number of workers, dataset size; `RUN ›` executes the simulated MPI flow and populates the Results panel with a generated distribution and performance metrics.  
+  - Custom Input card: lets the user paste any text and analyze it. It provides two modes: Local (default) and Server. The Local mode tokenizes and aggregates in-browser; Server mode POSTs to `http://<host>:5000/analyze` and uses the reply if successful. Result presentation is identical regardless of mode.  
+  - Results panel: displays summary stats (Wall Time / Speedup / Efficiency / Workers when running sim, or Total Words / Unique Words / Speedup placeholder / Workers when analyzing text) and a Top Results table with counts and visual frequency bars.  
+- Runtime details and interactions:
+  - Serving: frontend must be served over HTTP (e.g., `python -m http.server`) for Server mode to contact a backend at port 5000. Server (if used) runs on Flask at `0.0.0.0:5000` and returns JSON: totalWords, uniqueWords, counts, top (array of [word,count]).  
+  - Tokenization: primary attempt via Unicode-aware regex; fallback ASCII-friendly regex used if environment regex lacks Unicode property support.  
+  - Error handling: server timeouts / network errors are caught; the frontend falls back to local analysis and shows a single, user-facing message (no raw stack or debug dump).  
+- Developer expectations:
+  - Keep simulation code separate from text-analysis code. The Analyze Text UI and logic should be modular so future features (download CSV, highlight words) are easy to add.  
+  - Provide quick run instructions in README.md and keep requirements.txt accurate.  
+  - Tests: manual smoke test steps — start Flask, serve frontend, test both Local and Server modes with sample inputs, verify identical Results panel output.
+
+If you want, I can:
+- Place these two boxes as copyable Markdown into a new `docs/analysis_spec.md` file, or
+- Insert a short README snippet into README.md and `frontend/README.md` summarizing run steps and the mode behavior. Which should I do next?

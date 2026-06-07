@@ -311,7 +311,7 @@
               <label style="font-family:var(--mono);font-size:11px;color:var(--muted)">Analysis Mode</label>
               <select id="analysisMode" style="padding:6px 8px;border-radius:8px;background:transparent;border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:12px">
                 <option value="local" selected>Local only</option>
-                <option value="server">Server (http://HOST:5000)</option>
+                <option value="server">Server (http://HOST:8000)</option>
               </select>
             </div>
             <div style="display:flex">
@@ -622,7 +622,7 @@ async function analyzeText() {
     try {
       const controller = new AbortController();
       const to = setTimeout(() => controller.abort(), 6000);
-      const apiBase = `${location.protocol}//${location.hostname}:5000`;
+      const apiBase = `${location.protocol}//${location.hostname}:8000`;
       const resp = await fetch(`${apiBase}/analyze`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
