@@ -1,0 +1,48 @@
+$ mpirun -np 8 ./mapreduce input_large.txt
+[MASTER] === MPI MapReduce Framework ===
+[MASTER] Mode : Word Count
+[MASTER] Processes : 8  (1 master + 7 workers)
+[MASTER] Input : input_large.txt
+[MASTER] File loaded: 3,120,000 bytes
+[MASTER] Sending chunk 1 (445,714 bytes) → Rank 1
+[MASTER] Sending chunk 2 (445,714 bytes) → Rank 2
+[MASTER] Sending chunk 3 (445,714 bytes) → Rank 3
+[MASTER] Sending chunk 4 (445,714 bytes) → Rank 4
+[MASTER] Sending chunk 5 (445,714 bytes) → Rank 5
+[MASTER] Sending chunk 6 (445,714 bytes) → Rank 6
+[MASTER] Sending chunk 7 (445,714 bytes) → Rank 7
+[WORKER 1] 445,714 bytes received. Mapping...
+[WORKER 1] 10,714 pairs → 49 after combine. Sending...
+[MASTER] Received 49 pairs from Rank 1
+[WORKER 2] 445,714 bytes received. Mapping...
+[WORKER 2] 10,714 pairs → 49 after combine. Sending...
+[MASTER] Received 49 pairs from Rank 2
+[WORKER 3] 445,714 bytes received. Mapping...
+[WORKER 3] 10,714 pairs → 49 after combine. Sending...
+[MASTER] Received 49 pairs from Rank 3
+[WORKER 4] 445,714 bytes received. Mapping...
+[WORKER 4] 10,714 pairs → 49 after combine. Sending...
+[MASTER] Received 49 pairs from Rank 4
+[WORKER 5] 445,714 bytes received. Mapping...
+[WORKER 5] 10,714 pairs → 49 after combine. Sending...
+[MASTER] Received 49 pairs from Rank 5
+[WORKER 6] 445,714 bytes received. Mapping...
+[WORKER 6] 10,714 pairs → 49 after combine. Sending...
+[MASTER] Received 49 pairs from Rank 6
+[WORKER 7] 445,714 bytes received. Mapping...
+[WORKER 7] 10,714 pairs → 49 after combine. Sending...
+[MASTER] Received 49 pairs from Rank 7
+[MASTER] ──────── PERFORMANCE SUMMARY ────────
+[MASTER] Unique keys : 49
+[MASTER] Total pairs : 343
+[MASTER] Shuffle time : 0.1631 s
+[MASTER] Reduce time : 0.0725 s
+[MASTER] Total wall time : 0.906 s
+[MASTER] Results → output.txt
+[WORKER 1] Shutdown. Done.
+[WORKER 2] Shutdown. Done.
+[WORKER 3] Shutdown. Done.
+[WORKER 4] Shutdown. Done.
+[WORKER 5] Shutdown. Done.
+[WORKER 6] Shutdown. Done.
+[WORKER 7] Shutdown. Done.

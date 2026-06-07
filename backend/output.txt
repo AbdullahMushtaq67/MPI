@@ -1,0 +1,58 @@
+=== MapReduce Output (Word Count) ===
+
+i                        5
+words                    4
+local                    3
+iceland                  3
+results                  2
+personally               2
+mode                     2
+love                     2
+think                    2
+have                     2
+geenland                 2
+ever                     2
+analysis                 2
+unique                   2
+visiting                 2
+count                    2
+workers                  2
+u                        2
+but                      2
+been                     2
+text                     1
+would                    1
+run                      1
+see                      1
+some                     1
+speedup                  1
+summary                  1
+word                     1
+to                       1
+tokenized                1
+too                      1
+ubuntuclusterpdcassignment1
+top                      1
+total                    1
+frequency                1
+analyze                  1
+architecture             1
+below                    1
+complete                 1
+custom                   1
+dataset                  1
+day                      1
+demo                     1
+framework                1
+performance              1
+input                    1
+inputlargetxt            1
+k                        1
+key                      1
+like                     1
+mapreduce                1
+mpi                      1
+only                     1
+output                   1
+
+Total unique words: 54
